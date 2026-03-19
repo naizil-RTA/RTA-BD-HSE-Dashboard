@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>RTA Bus Department — HSE Dashboard 2026</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f0f2f7;--white:#fff;--border:#dde2ee;--text:#2d3748;--muted:#718096;--hd:#1a202c;--acc:#c8102e;--acc2:#8a0d20;
+--g1:#1b5e20;--g2:#2e7d32;--b1:#0d47a1;--b2:#1565c0;--p1:#4a148c;--p2:#6a1b9a;
+--t1:#004d40;--t2:#00695c;--r1:#b71c1c;--r2:#c62828;--o1:#e65100;--o2:#bf360c;--a1:#f57f17;--a2:#e65100;--gr1:#424242;--gr2:#616161;}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh}
+
+/* ── HEADER ── */
+.hdr{background:#fff;border-bottom:3px solid var(--acc);height:68px;padding:0 32px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:300;box-shadow:0 2px 16px rgba(0,0,0,.1)}
+.hdr-l{display:flex;align-items:center;gap:18px}
+.logo{height:48px}
+.hdr-div{width:1px;height:38px;background:var(--border)}
+.hdr-t h1{font-family:'Syne',sans-serif;font-size:15px;font-weight:800;color:var(--hd)}
+.hdr-t p{font-size:11px;color:var(--muted)}
+.navs{display:flex;gap:6px}
+.nb{padding:7px 16px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;border:1.5px solid var(--border);color:var(--muted);background:0 0;transition:all .2s}
+.nb:hover{color:var(--hd);background:#f5f6fa}
+.nb.on{color:#fff;background:var(--acc);border-color:var(--acc)}
+
+/* ── PAGES ── */
+.pg{display:none;padding:24px 32px;max-width:1600px;margin:0 auto;animation:fu .3s ease}
+.pg.on{display:block}
+@keyframes fu{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── DASH TABS ── */
+.dtabs{display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:22px;overflow-x:auto}
+.dt{padding:9px 20px;cursor:pointer;font-size:12px;font-weight:700;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap;transition:all .2s}
+.dt:hover{color:var(--hd);background:#f8f9fd}
+.dt.on{color:var(--acc);border-bottom-color:var(--acc);background:#fff}
+.dv{display:none}.dv.on{display:block}
+
+/* ── SECTION HEADERS ── */
+.sec{display:flex;align-items:center;gap:10px;margin:20px 0 14px;padding-bottom:10px;border-bottom:2px solid var(--border)}
+.sec-pill{padding:3px 11px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase}
+.sp-lag{background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5}
+.sp-lead{background:#dcfce7;color:#15803d;border:1px solid #86efac}
+.sp-dep{background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd}
+.sp-stn{background:#ede9fe;color:#6d28d9;border:1px solid #c4b5fd}
+.sp-acc{background:#fff7ed;color:#c2410c;border:1px solid #fed7aa}
+.sec-title{font-family:'Syne',sans-serif;font-size:15px;font-weight:800;color:var(--hd)}
+.sec-sub{font-size:11px;color:var(--muted)}
+
+/* ── SUBSECTION ── */
+.ss{background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:18px;box-shadow:0 1px 4px rgba(0,0,0,.04)}
+.ssh{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.sst{font-size:13px;font-weight:700;color:var(--hd)}
+
+/* ── METRIC TILES (PPT STYLE) ── */
+.tiles-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.mt-row{display:flex;height:76px;border-radius:6px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.mt-icon{width:68px;display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0}
+.mt-val{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 10px;color:#fff;min-width:0}
+.mt-num{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;line-height:1;color:#fff}
+.mt-lbl{font-size:9px;text-align:center;margin-top:3px;opacity:.92;font-weight:600;letter-spacing:.2px;line-height:1.2;color:#fff}
+
+/* ── KPI SUMMARY CARDS ── */
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:20px}
+.kc{background:#fff;border:1px solid var(--border);border-radius:10px;padding:14px;border-left:4px solid transparent;transition:transform .2s,box-shadow .2s}
+.kc:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.1)}
+.kc.kr{border-left-color:#dc2626}.kc.kg{border-left-color:#16a34a}.kc.kb{border-left-color:#2563eb}.kc.ko{border-left-color:#d97706}.kc.ka{border-left-color:var(--acc)}
+.kc-lbl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;font-weight:700}
+.kc-val{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;color:var(--hd);margin:4px 0 2px;line-height:1}
+.kc-sub{font-size:10px;color:var(--muted)}
+
+/* ── CHART CARDS ── */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px}
+.g1{margin-bottom:14px}
+.cc{background:#fff;border:1px solid var(--border);border-radius:10px;padding:16px}
+.cc:hover{box-shadow:0 4px 16px rgba(0,0,0,.08)}
+.ct{font-size:12px;font-weight:700;color:var(--hd);margin-bottom:2px}
+.cd{font-size:10px;color:var(--muted);margin-bottom:12px}
+.sep{height:1px;background:var(--border);margin:20px 0}
+
+/* ── DATA TABLE ── */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:11px}
+thead tr{background:#f5f7ff;border-bottom:2px solid var(--border)}
+thead th{padding:8px 10px;text-align:left;font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;white-space:nowrap}
+tbody tr{border-bottom:1px solid var(--border);transition:background .15s}
+tbody tr:hover{background:#f8f9fd}
+tbody td{padding:8px 10px;white-space:nowrap}
+tbody td:first-child{font-weight:700;color:var(--hd)}
+.bz{color:#bbb;font-size:11px}
+.br{display:inline-block;padding:1px 7px;border-radius:4px;font-size:10px;font-weight:700}
+.br-r{background:#fee2e2;color:#b91c1c}.br-a{background:#fff7ed;color:#c2410c}.br-g{background:#dcfce7;color:#15803d}.br-b{background:#eff6ff;color:#1d4ed8}
+tbody tr.total-row{background:#eef2ff;font-weight:700}
+tbody tr.total-row td{font-weight:700;color:var(--hd)}
+
+/* ── UPLOAD PAGE ── */
+.ugrid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+.ucard{background:#fff;border:1px solid var(--border);border-radius:10px;padding:20px}
+.ucard-t{font-family:'Syne',sans-serif;font-size:13px;font-weight:800;color:var(--hd);margin-bottom:4px}
+.ucard-s{font-size:11px;color:var(--muted);margin-bottom:16px}
+.dz{border:2px dashed var(--border);border-radius:10px;padding:32px 18px;text-align:center;cursor:pointer;transition:all .2s;position:relative}
+.dz:hover,.dz.drag{border-color:var(--acc);background:#fff5f6}
+.dz input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;border:none;transition:all .2s}
+.btn-r{background:var(--acc);color:#fff}.btn-r:hover{background:var(--acc2)}
+.btn-d{background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5}.btn-d:hover{background:#fecaca}
+.mlist{display:flex;flex-direction:column;gap:8px}
+.mi{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#f8f9fd;border:1px solid var(--border);border-radius:8px}
+.mi-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.mi-n{font-size:12px;font-weight:700;color:var(--hd)}.mi-s{font-size:10px;color:var(--muted)}
+.acc-btn{width:100%;text-align:left;background:#f8f9fd;border:1.5px solid var(--border);border-radius:8px;padding:12px 16px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;color:var(--hd);transition:all .2s}
+.acc-body{display:none;margin-top:10px}.acc-body.open{display:block}
+label{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px;font-weight:700}
+input[type=text],input[type=number]{width:100%;background:#fff;border:1.5px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-size:12px;outline:none;transition:border .2s}
+input:focus{border-color:var(--acc)}
+.etw{overflow-x:auto;margin-top:8px}
+.et{width:100%;border-collapse:collapse;font-size:10px}
+.et th{background:#f5f7ff;padding:6px 7px;text-align:center;color:var(--muted);font-size:9px;text-transform:uppercase;white-space:nowrap;border:1px solid var(--border)}
+.et th:first-child{text-align:left;min-width:110px}
+.et td{padding:2px;border:1px solid var(--border);background:#fff}
+.et td:first-child{padding:6px 8px;background:#f8f9fd;color:var(--hd);font-weight:600}
+.et input[type=number]{padding:4px 5px;font-size:10px;border-radius:4px;text-align:center;border:1px solid #e2e8f0}
+.plog{background:#f8f9fd;border:1px solid var(--border);border-radius:8px;padding:12px;font-size:11px;font-family:monospace;color:var(--muted);max-height:160px;overflow-y:auto;margin-top:12px}
+.plog .ok{color:#16a34a}.plog .err{color:#dc2626}.plog .info{color:var(--acc)}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:380px;text-align:center;gap:12px}
+.toast{position:fixed;bottom:22px;right:22px;background:#fff;border:1.5px solid var(--border);border-radius:9px;padding:11px 18px;display:flex;align-items:center;gap:8px;z-index:1000;font-size:12px;box-shadow:0 8px 28px rgba(0,0,0,.12);transform:translateY(70px);opacity:0;transition:all .3s}
+.toast.show{transform:translateY(0);opacity:1}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+@media(max-width:900px){.ugrid,.g2,.g3,.tiles-grid{grid-template-columns:1fr}.pg{padding:14px}}
+</style>
+</head>
+<body>
+<header class="hdr">
+  <div class="hdr-l">
+    <img class="logo" src="data:image/png;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCABoAeIDASIAAhEBAxEB/8QAHQABAAIDAQEBAQAAAAAAAAAAAAYHBAUIAwECCf/EAEwQAAEDBAAEAwUDBQwJAwUAAAECAwQABQYRBxIhMRNBUQgUIjJhFXGBFiNScpEXNDdCQ1ZidIKSlaEzNlNjorPB0vF1sbQYVZTT8P/EABsBAQACAwEBAAAAAAAAAAAAAAABBQIDBAYH/8QANhEAAgEDAgMECgECBwAAAAAAAAECAwQRBSEGEjFBUXGBEyIyYZGhscHR8DNSYhQVI0OCkuH/2gAMAwEAAhEDEQA/AOq8MyT8qsQavkGKI7rvipTHdc3yLQtSQFEdt6B+4162Z7KVzYybtDtjUYweaQqO6tS0yuf5UgjRb5eu++61Uzh1ZHLhJm2+de7MuU4XZCLZcXI7biz3UUg6392q8/3PI387s0/xx2stjHcz8eyKTcs5yjH3Y7SGLN7p4LiSeZzxmitXN5dCOmqiePT7gxivEW0Sp8lyXapE1Ud1Tyi42ytora0onY11116dNVKLFh7WNovEuyT5ci63FpAMi6vqkgrbSoNlR2FEDm0eu9Aa7VCn7Xn63r8BhsAXK+wkxZtxTeE+6nlQWwtLPLzg8pPmf+lSsEPJP+HDz0jh/j0iQ84885bI6nHHFFSlqLadkk9ST6mvZjIYr+T3HHm2XxKgxm5DjigPDUF70B13vp16CozZuGbUO0Q4juWZWlxlhDahGu7rbQISAeRA+VPoPIV6J4YWpEt2YnIssTJeSEOvC7uBxxI7JUruQNnQNRsSsmDiOR8SMnxyJfbfbsTbjSkqUhL8mQlY0opOwEEdwfOs1eVZTYbxbIuX2i1pg3KSmI1Ntsla0tPK+RK0rSDonzHQV9g8MLXAiIiQMjyyJGb2EMsXhxtCNnZ0lOgOpJr2Tw3tipcSRLvuTTxEktyWmpl0W834iFbSSlXT/wAmpyiMSFxlSk8aLTDTKfTGXZn1qZDhDalBxICineiR61+JGTZRdcmutoxO12lTVpWhqTJuUlxAW4pPNyoShJOgNdTUkesUJ7J4+RLLvvseKuKgBXwcilBR2Nd9gVBuIOOXB3KnLhYMavS5ElhAkTrdf0wEuqBICXE75jygDqB2OuuqhYZLyiUcNMhlZRiMe8TY7Md9x11tSGSSkcjik9N9fKvHiDkF3sr1lh2WNBfl3SZ7qn3xa0tp+Aq2SnZ8vQ1HcL4Xu2/Goka55JkMaaOZb7VtuzrTCVKWVaSkfQjZ8zs+dbKTwwtclxl2TkeWPuR1+Iyt27uKLSta5kk/KdeYptkb4MrGsnvasvcxTJ7bBjTzC99jvwX1OMuNhfIQQoBSVA/t69um/POZUpjP8HYZkvtNPypSXm0OFKXAGCQFAHStHr1rHRwss7dwXcUX7KUTlo8NclN2WHVI2DylfzEbA6b10FZ1t4f22He4N3dvOQ3CRBWpccTrit9CCpJSeiu3Q+X0psNzxukqUnjNZYaZL6Yy7RIWtkOENqUFpAUU9iR61+siye/nMhiuL2u3yJbcMTJEifIU20hJUUhICUlRPTvW/kWKC/k8XIVl732LHXGb0r4ORZBOx5noKi3E2wqmXSBc7fitwutwS0tpUuDdxAcZQCClClFQKgSpXbetH1osB5Nlw6yG6337ZYvEeCzKtc9UNXua1KbUUpSSQVde512HattMv0OLk8DHnG3zKnMuvNKSkcgS3rm2d731GuhqO8IMXm4zabkJ0ZmGqdOVJbiNyFPlhHKlISpw/Orpsn/wPbNrHf3cos2T48IEiRbmnmXYktxTYdQ4B1StIOlDXmNf9W2Qs4MXirODkywYzHsrN0uNylKfipflLYZZUwAvxFKR8R1sHl89H6A43DV2db8zyHH51rtUOQ5q6SXIMl51Lrryjs/ne3bsAAPKsbKrbl+TNRkXbB7UpcVzxI7zN/cadaV5lKktgjf/AEHoKyeFuG3WxX+7Xy5tsRjNabbbjpmuS3PhJJW464AST07dNennPYRvkkVwyCRG4g2vHEsNKjzIT0hbh3zpUggADy11qRVWCscyrMssiXjI4L2Kx4MRxhCbfduaQ6tSgdhbYGkaHY9e34bv9zyN/O7NP8cdqGkSmyOYBN4hSoV1XavsSZFTd5aErukyR4o04RyjlSoBI6aG/wAK2t6ynNsVjJuuUWWyv2dDiEynrZKdU5HSpQHOUrQOYbI6CveHwwtcJtTcLI8sioWtTiks3dxAUsnZUQO5J7nua+zeGNsnRXIk3JMtlR3Bpxl+8OOIWPQpVsGpyiMPBsOLUl6Pw0vsqHIdYdRDUpt1lwpUk9NEKHUfeK1HE+ZMjcK4kmNMksPlyCC606pKztxAPxA76gnfrXvL4Y2yXEXDlZJlr8ZxPItl28OLQpPoUnoR9KkV+xy3XrH27JML3uramlDkXpW2yCnrr1SKjKRLTZt3FpbbU4s6SkEk+gFUiHLpf8fuWdRsXx9i1yXhcle+XOSH3DF5ghZSj4QRyn4QQD5771d9QX9ynFAXWk/aaIDiy4bemcsRQo9dhveuh0QD06DprpSLSEk2bzFrrOyHBYV2bDEWdOh+Ij4SpttZHTpvZAP1r5hNmuVltzke53Ry4urUlXirddXs8oBP5xainZG9A6G+gFaWJw0t0SM3GiZNl8dhtPK201eXEIQPQAdAK9f3PI387s0/xx2mw3Nlw8v8jJcdNzlMNMue9Ps8re9aQ4Ug9fM6r859kMnHYdrfjMNPGZdY8JYc38KXCQVDXmNVqIXDC1wWPAg5HlkVrmKvDYu7jaeYnZOhobJ6k+daG64Q/JkLYfZzS4Mx7iwlhbuQ8wKSNmSkK+Utny+b0phZG+C2ap/Lc+yy44ZeMixiFDgWOKsts3F17mkPhLgT4jTfKU6J2Pi8t+fSpZ+55G/ndmn+OO1hJ4SY+m1fZKbvkgtuiPcxc1eB1PMfzeuXv17d+tFhB5ZkWfK8hh5LbrBl1phR1XRtZhTYL6nGlrQnmUhQUAUnXXfbyHnqc1Drfw9tkS8Qbo7echnvQHC5HTNuK30IJSUnSVduh8qmNQ8dhKz2ilKVBIpSlAKUpQClKUApSlAKUr8uLQ22pxxaUIQCpSlHQAHck0B+qVVub8d8CxznYiTV32an+St2loB/pOk8n7CSPSqLzXj/AJ3fy4xbHWMehq6BEQc72tdi6ob39UhJrmqXdKHbnwPR6dwrqN9iShyR75bfLr8sHVmV5ZjeKxPechvUO3II2lLrnxr/AFUDalH6AGodinHDh/kV8XaWLi9BdKgmO7Oa8FqST5IUT0O+mlcpPkDXF0p9+XLcly33ZMl07ceeWVrWfUqPU/jXmQCNEbFcUr+edlseyocBWkaTVWo3J9qwkvLfPx+B/SClcXcK+NOUYT4UCUtV6siAEiI+v84ykdPzTncAdPhO09NDl711Vw+zzGc6tpmWCeHHEAF+K78D7BPktH/UbSdHRNd1G5hV2WzPE6xw5eaW+aa5of1Lp59307myT0pSugoBSlKAUpSgFKUoCBNcXMKdQHG5VwW2ey0258j9oTW4n53ikOywbu5d23Itw/efgoU44+QdEJQkFWweh6dD0OjVccOrLxETwoivWDJGoSkofMe2vWxAWFB5ex4qz0KjsjaddQO3WsDCXYGLXGwZEbVd1WVi0u2+Sp2Opx63yy8pxxTiAnYSrm0FAdjrp2rZyo1qTLYxnNseyCcu3wpLzU9CPEVElR1sO8v6QSsDmH3brJVlNiTlycUM5P2upnxgxyntonXN25tAq5d7117VX2TZPbciySyXywxZ0mHj5emTLiIi208nhkeAjmAK1LOhof59dR04xn7tnXlf2Rbxd1zBfEyDJX7ykBHSP4fJ8vL8PIVfQ+lRyonmZbOR5tYrBd02mcZy5io4kBuNCde02VKSCeRJ11Sa9bLmeNXi2TbjCujfgQAVTPFQppccAE/GlQBHY9daOjreqhCcutjHEiNks1mexCn4wwlHLDddKHPeHCW1BCSQR1B+6sR8flJkOTZYjGLw9YnLGLb7ulnwn7isucxdbSognlT0B79BrZ+GnKOYlTHFTDnFtlyXMixXSA1MkwXWo699vzikgAfU6FTZSkoQVqUEpA2SToAetUDIvBi21mFheWZXdLs2ppLFludt8YdFI+FZU2AkAeYV010I71bXEydd7fgF1mWeEJdwQwAlkJKxpSglZ0NE8qSo/h28qhxCkZWN5bjmRvPs2S7MTXGOriUbB1vXMNgcw35jYplOU2vGgwbmmcQ8FqSY8Nx4JCdb5ihJ5e47/X0qisKurmO5TFNnlSr3AIiw1XdyDIHucXnKnI3hlJ0oq0QQSBoep10FkAJsNwABJMV3QA/omjWGTGWURljidij1vkXBLlxTEjsh9by7c8lBQVpQNKKdKO1p6Dy2fI15N8WMKU4hLs6ZGQpQT4r8B5DaSTobUU6A+p6VGLxGkn2XW43uzynxb2AWuQ8+w6jprvTiRY85TjCRdMkcvdjW4gXSNAtrceQGNglSCSvm1oHQ129N1OEY5Zal5ucKz2mTdbg8GokZsuOL1vQHoB3J8gO5rDj5NZpGJKypiUXLUmOuQXUoUSEI3zfDrexojWt7FQPiK7Oy2XZcXxiG3MgIabuc33hS2mHWkqHhsKVykgk9SnXN0HbrrSeFfcetWZ4tdLY1HYu9tlXG3Nw1qdZbcKFBxlKuUEb6KCdADR1vdQokuW5bEXJLNKxZeTRpiXrW3HXIU6hJJCEAlW09+YaO099jVa26Z/jVuh22Q5JkPLucZMqJHjxluvONFIIVyJG0jR/ja8/Q1XV0xy8Y3w/cuuNxlvwLvY0s3i1hJ2h1cfl95bHkoE/GNdQD96fsldphW3EpV3cyvHZTGPxWU3eA1zMqTyJJZcASsghQ3opHX6AVPKhzMnrfErEV2mZcftB1KYS0IlMLjOJfaK1BKdtkc2iSOoGq+xOJGKPz48J2TNhOyXA0x75AeZStZ7JClJA395qrrzMvl3xa/tRZ9xvdoD8Aw7jKt3gurc8ZPMkAJBcSkddkDXb77An4Lkl7cis5Nm4uFtYfQ+uIxakRy6pJBSCvnUdfQev3aYQUmzbX3iBjNnuzlpekyZU5kBTzEOK4+poH9LkBCfXR6/TqK/a89xYYsrJW7l41tQ6lla22lqWhZIASpGuYHqOhHmKh2J5Db8BmX615bGlwZEm6vy2pwiOOtTUOHmSQpAPxAdCny+/dR3JYs+7W/LMjg2yZb4F1uNtTCQ9HKXHFNrAW+W/IEkHfTY705UOZljQOKOGy5zEP36THckOBppUiE60hSz2TzKToE/Uiv1O4l4zCmmHJF2Q8HVNJT9lvnnUnewn4fi7E9N9OtRDiJacuiptTuT356/40mahdxbt9tQw63ogoUQCoqRzfNog67dSCJdmm5OWYNIjpU6z9oOrLiBtISYzmiT5A7H7aYQyyTWK6Rrza2rjDTISy6VBIfYW0voopO0qAI6j0696w38nsjOWMYs5NSm7Psl5tjlPVI2fm1rekqOt70N1n3ieza7VKuMgLU1GaU6pKE8ylADegPMnsBVGKxnPrhZ3srTZrem7yJiL0zIVKX7y2EJ+COG+TRTy/DyFXXY326QlklvBdkW9W+Tf5ljacWZ0Jpt15BQQAle+Ug9j2PasG55fZbdMuMR5Utx+3IZXIbYiuOqAdOkEBIPN2O9dvOoHbsriWvNnsuusOfFs9+tMYtyBFccTHebKgtpzlBIUCT115VuOHkn7c4hZLk8KNLTaZMeKxHkPsKa8ZSArmKQrRIGx11TlHMbG28SsZuNwRAifaq31PIZI+zHwELUQAFnl+Hv3OunWpDj96t9+grmW11TjKHnGFFSCn40K5VDR+o71GOHTTqMuzhTjbiAu6IKCpJAUPCSNj1FRzhri10nWOXIRlN+s6VXKVqNHDSUf6U/EOdBPXv3o0gmycrzbGW7JLvUi5JjwYkpcR1xxtQPioOilKdbUfuB3qsWy8Q8Yul0ZtaJMmJLkb93bmRHGPG/UKwAfLpvfWqvs9uuVrj2y/SIM+6QbLk9wXNZDPO8sLCUok8vTmKSOboPPY0KkedZHbc9hwLBiTMy4TzPYe969zcbRbwhYKnVKWkaOtjXns+egZ5URzMkk/ifiUK4yoDz85T8V5TDwbgOrSFpOiNpSQaz287xd3GV5GzcS7b23kx3FJZXztuKUEhKka5gdqHl577VCsUtOZybhmC7HkjVma+35RQw/bA94qiEkLCyoaSeg6A9t9e1RtyK8jhRkcCXFn/lKq9MyLqh1sHxHFPo+NvlSElsgb6diT5EU5URzMs25cSsZt1wXAl/aqH0vLZA+zHyFrSSCEHl+Lt3G+nWs2DnGPyp1thF2XGeuYX7oJURxkOlBIUkFYHxfQ9TseorW8Q2nXMywdaG1rS3cnSspSSEjwVdT6VtuIdhhZBi0qLLS4HGUmRGdaOnGXkAlK0EdQd/8AvUbGW5lvZHaWsnYxrx1uXR1kv+C22pQbbH8ZagNIHpsjfT1FbaoNwYtAjYq3f5pefvd5Akz5MgfnFHslH0SkdAP/AAJzUMlbilKVBIpSlAKUpQClK1OTZBb8ehGVOTLd38rUSK5IdWfolAJ/E6H1qG0llmcKcqklGCy2batbkN+suOwDPvl0iW6MOgckOhAUfQb7n6DrVBZ/xp4hzEOsYlg16s0YD9+TLY44/r1CeUoR+PPXPd7ul1vFydmXq4TJ87ZStyU6pa09fl6/KB+j0A9K4at9GO0Fk9ppXBVe69e4moruWG/wvn4HSOde0rbIwci4ZaXLg6OiZk4Fpn70t/OoffyVQ+a57l2ZOK/KC9yJMcnYiIPhx09dj82nQOvVWz9a1Fusl7uTBfttluc5lKiguRojjqQoAEglII3og6+orJ/JTKv5rX7/AA17/tqvqV6lX2me90/R9L0x/wCklzLtbTl/55YNPStx+SmVfzWv3+Gvf9tPyUyr+a1+/wANe/7a1YZb/wCJo/1r4o09K958Kbb5Jiz4cmHISAS1IZU2sA9jyqAOjXrbbVdbp4n2Za58/wALXie6xlu8m963yg63o9/Q1Bsc4qPM3t3mHWXaLlcbPcmblap0iDMZO232FlKk/iO4PmD0PnXrcbJe7awJFxstzhMlQQHJMNxpBUdkDagBvoen0rX1PQjMKsX0afmjqHhH7QsK4eFaM8LUCX0S3c0jlYdP+8H8mfr8vf5e1X8haXEJWhSVIUNpUDsEeor+cFWTwh4v5BgTzUF1SrpYOb44TiviZHmWVH5T58p+E9flJ5q76F64+rU+J4HXeCoVM1rDZ/09j8O7w6eB2vStDg2X2DNLIi7Y/OTIZPwuNkcrrK/0Fp7pP+R7gkaNb6rRNSWUfM6tKdGbp1Fhrqn1FKUqTWKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSq34icaMKw8ORvffte5p2Pc4KgspV6LX8qPuJ39DWM5xgsyeDptbOvd1PR0IOT937sWRUE4g8WcKwpTka43MSrigfvCGPFeB9Fa+FHf+OR07brmbiDxuzfLUuRWpQsdtVse7QFFK1p9Fu/Mf7PKD5g1WYAHaq+rf8AZTR77S+BG8Tvp4/tj93+M+J23wR4jSOI8S8T3LW3bmIclDLDQdLiyCjmJUrQG/oB0+tYXFXjPauH+TN2KbZJ051yKiSHGFoCQFKWnXxHv8BqJexX/qxkf9fb/wCUK3/GTgqviFlrV+RkybZ4cNEUsmB42+Va1c3N4if09a15VtU60qClDdlPWtNLttaqULr1aK6e11wu7LNXafaYxOTcGWJ9ku0BhxYSqQotrS1s65lAK3yjudbP0NSL2hOHlpyzDLjeGIbKL9b4ypEaU2j43UoHMWlEfMFAEDfykgjzBhlj9mG3sXFp295W9cYaFAuRmIXu5dA/ilfiKIB89AHW9Ed6sfjrmdtw7h/cfGkNC4zYzka3xtgrcWpPLzcv6Kd8yj20NdyAYj6R05en6Gdd2NPUKH+SNuWd+uOq798debsx5lFcAOL+OcPsPmWe8W+8Sn5FxXLQuG00pAQpttIBK3Ene0Hy8xVo2D2iMMvN+t1njWjIm358pqK0t1hgIStxYQkq06TrZG9A1yAkAJAHYDVSLhl/CZin/rkH/wCQiuKndVIpRT2Pbapwvp9w6tzNPmeX17cHc+aZFCxPF52RXFmQ9FhIC3ER0pLhBUB0CiB5+oqqP/qawb/7Jk//AOPH/wD3VMPaK/gVyb+qp/5iK4erru7idKaUWeV4U4fstTtZ1bhNtSxs8bYT+5NONeXW7Ns+k5Fa48yPFcjtNBEpCUubQCD0SpQ/zrqzgVh7eB8N40eclDFwkJM25LWdcjigPhJ32QkBPptJPnXOXsy4Z+VXERqfKa57ZZeWW9sdFu7/ADKP7wKvuRrzq5/axzM2DBEY9Ed5Z1+5mVEHqiMnXin+1tKPuUrXatdv6sZV5nfxCvT1rfQ7TosZ9yS2z4LMn5E4zG0WriZwxfhxZCHIt1iIkQZJSRyL0FtOaOiNHl2Oh1sGuEpkaTCmPwpjKmJUZ1TL7Su7biSUqSfqCCK6g9jzLxOxybh0l0F+2KMiICeqo61fEB+qsn8HEioX7XWHfZOWx8ths8sO7gNSSOyZKE9/pzoA/FCj51FyvS01WXmZcN1ZaTqVXSqr9VvMf33x+awUdSlKrz6GbfEskveKXpq8WCe7Dlo6K5TtDqfNC09lJ+h+8aIBrrvg3xismeNt26WG7XkASeaGpe0v6GyplR+boCSn5ho9wOauLa/bLrrDzb7Di2nW1hbbiFFKkKB2FAjqCD1BFb6FxKi9uncUOt8P22rQ9faa6SXXz71+rB/R2lc98DuPDc0sY7nUhtiV0RGuijyoePYJd8kq/p9j56PzdCVc0qsaqzE+Oanpdzptb0VeOO59jXen+47RSlK2lcKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSqu4j8csNxFT0KK8b7dWyUmLDWORtQ30cd+VPUaIHMoeaawnUjBZk8HVZ2Nxe1PR28HJ+7793mWjVYcRuN+GYiXYceQb5dEbT7rCWChCuvRx35U9Rogcyh+jXNnETi5mual2PLuBt1sXse4QSW21J69HFfM507gnl/oioCAANAaFV9W/b2po+g6XwIlid9LP9sfu/x8SweInGDNM08WNInfZlsXse4wSUJUn0Wv5l9O4JCT+iKr4AAaA0KUqvlKUnmTye+tbShaU/R0IKMfd+7ilKVidJ1D7Ff+rGR/19v/AJQqP+1LmGV2HiXHg2TI7nbYqrUy6Wo75QkrLjoKteukj9lYvsxcQ8PwqxXqLk12VBeky0OspEV53mSEAE7bQoDr61E/aPyqw5hxCYu2OzjNhItrTCnCw41paXHSRpaUnspPXWutd0qqVvGKe54G306rPiOrVq0m6bXVx9Xou1rBe3sv8QJOXYq/abzMXJvVqX8brqtrkMLJKFn1IO0H7kk9VVVntaYS7Zstay6N4i4F3PhvFSirwZCU75RvslSQVAeRSvt0FVzwry2RhGdW+/tFZYQvwpjaf5SOsgLGvMjQUPqkV0lnXFPg3l2J3DHrjk7gYmNFIWLZKKmljqhY/Nd0qAP4VkqkK1Dlm8NdMmqvY3Oja0rm0pOVKfVRTeM9Vt3P1l8DkWpDwy/hMxT/ANcg/wDyEVH1pCFqQHEOBJIC0AhKvqNgHR79QD6gVuMGnRbZnGP3Oc74USHdYsh9zlKuRtDyFKOgCToAnQBNcC6nu7pOVCaXXD+h2R7RX8CuTf1VP/MRXDx+4n6CupuM3F7h5kXDC+WWz39cmfLYCGWvcJCOY86T8ymwB0B7mqL4NPYrCz+BdMxuIh223n3lI93dd8Z5JHhp02lRAB+LZ6fDrzrtvJRqVFytHj+EqVxp+m1ZVqUk1JtRw8v1V0WM79DrHgXhqcF4cxIUtCW7hIHvdxUenK6oD4SfRCQlPp8JPnWFest4JXuUmVebnhtykIQG0uy0MurCASQkFQJ1sk6+pqDcb+OOI3Dh9Ps2I3lUu43ACM4fdnmfBZV/pFbcSkElPwgDr8W/KubrbarpctfZlrnzgeg92jLd35fxQa2VbqNPFOnhpeZVaZw3Xv3Uvb+cqUpN/wBr9/Xs7F4HZFoyrgdZ5gm2i4YXb5QSUB6K2y0vlPccyQDo67VJOJOMw87wKfZC42RLZDkR8dUodHxNrBHlvW9dwSPOuM7dw14g3D97YZe9er0VTA7b/lOWutOAMXLLbw6i2bMLYuDLtyzHjlb7bhdjjRbJ5FEDl2Ua9EA+dbKFWVXMJxwn7iv1zS6OmKF1bXPPOLWzkm12prt2f1OI5LD8WS7FlMqZkMOKadbUOqFpOlJP1BBFeddQ8YOA1yyrPXr/AI9cLbAjTUJXMRI5+YPDYKkhKSCCAknZHXZ8600P2XZqtGZmsdHqGbaVeXqXB5/SuKVpVTwlk9tR4u0uVGNSpV5W1usN4fatkzneldSwvZhxpAHvuT3p4+fgoab8vqlXnW7g+znw5jgB9N4mkHu9NKd9P92E/fWSsqr7DRU420qHRyfgvzg4/IBGj1FXbwK43ScXDGPZa89KsY+BiWra3YQ9D5rb+ndPlsaAu6DwR4XxCFIxVp0j/bynnQemuylkVu4fDfh/DIUxhWPpUnspVvbUofiQTW+lZ1qcuZNFJqnFulX9F0alGUl5Jp96eXh/r2JBHuVukx25EefFeZdQFtuIeSpK0kbBBB6gjzpWGjGcbQgIRj9pSlI0AIbYAH7KVY+sfPWqOdm/gvybalKVkaBSlKAUpSgFKUoBSlKAUpSgFKUoBSlKAUpSgFKUoBSlKAUpSgFKUoBSlKAUpSgFKVX/ABI4vYbhHixZc37QuqB0t8MhbiT/AEz8rfcH4iDrqAaxnOMFmTwdFraV7uoqdCLlLuX78ywKrbiNxow3DlOw/ejd7q3tJhwiFcih5OL+VHXuOqh+jXOfEfjVmeYFyK1JNktaunukJwhSx/vHeilfcOUHzFVoAANAaFV1W/7Ka8z6DpXAvSpfS/4r7v8AHxLB4icYM0zTxY0id9mWxex7jBUUJUn0cX8y+ncEhJ/RFV8AANAaFKVXylKTzJ5PoFraULSn6OhBRj7v3cUpXwkJGyQB9axOk+0rYWax3u9K1ZrNcrl5biRVugfeUggVNrLwR4m3QpIxz3FtQ34k2S22B9CkEr/4ayjCUvZWTkuL+1tv5qkY+LSK5pV9Wf2Y8jeTu75PaoJ/RjMOSf8ANRbqa2f2Z8OjqQu53m9XAj5kJW2y2r8Ep5v2KrfG0rS7CkuOL9Jo/wC5zP3Jv57L5nKFfOZPOEcw5idAb6k13BZ+C3DK2EKaxSLJX02qY45I3r6OKIH4CpjaLHZbO0GrTZ7fb0AaCY0ZDQ/4QK3R0+b6tFNX4/tY/wANKT8Wl9OY4MtWGZfdeX7OxW9yUq7LRBc5P7xGh+2pZauBnE+eobx5EJB/jy5jSR+xKlK/yrtelbo6fDtbKitx9eS/ipRXjl/dfQ5StfszZc9o3K/WWED/ALHxH1Dt5FKB6+fl9ekotnsv2xA3dMvnPn0ixEMj/iK66FpW5WVFdhVVuMNWqdKmF7kvxn5lQWz2dOHMQD3lu73E+ZkTSnff/ZBH/wDD76klt4PcM7ekBjDrc5rzkhUg+fm4Vb7/APt6Cp3StqoUl0iirq61qNb268v+zx8OhqrXjeO2pITbLBaoKR2EaG22B3/RA9T+01tR0GhSlbEkuhXzqSm8yeWKUpUmApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKjmc5xi+FwhJyK7MxVLBLTA+N579RsfER9daHmRUSkorLNlGjUrTVOnFyk+xbskdQ3iJxMxDBmVJvNyS5O5QUW+NpyQvfb4d/CD+kogfWueuJXtB5Hf0uwMYbXj9vUCkvBYMtwfrDo3/AGdkeSqqS1228ZBOcTbIFxu8pait0x2VvrKieqlEAnZ9TVfVvl0pnvNL4Im16XUJcse5dfN9F8/IsniRx2y/Ki5Dtbhx+1kkBuK4feHB/TdGiPuTr0JNVR6/U7NWhj3AXiTd+Vb1ri2lo9QufJCTr9VHMofiBVi2D2YIqSF5Blkh0EdWoEZLWj+usq3/AHRXJ6GvWeWn5nqo6voekU/RUpxS7o+tnxazv4s5qr2gRZVwkiLb4siZIPUNR2lOL/upBNdq2Dglw0s/KpOONT3QNFc9xUjf9lR5P2JFTy3QINtjJjW6FGhsJ6JbYaS2kfgABW+OnyftMp7rj+3jtQpOXi0vpn7HE1h4N8SrzyKZxeTEaV/KTlpj8v3pUef/AIan9i9mO/PhKr5k9ug9RtERhcg6/WVyAH8D+NdR0rojY0l13PPXPHGpVdqfLDwWX88/Qpmx+zhgMLlVcXrvdl+Yek+Ej8A2En/M1PLFw5wSyFKrbiVoacT2dVGS44P7a9q/zqVUrojQpx6RKC51i/uf5a0mu7Lx8Oh8SkJSEpACQNAAdBX2lK2laKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUArAvd4ttli+83KUllJ2EICStx0gb5UISCpatA/CkE/SlKwqScYto6bOjGvXjTl0ZWeTZFxYygqg4Jiqsfgr2Pta9qS06f1GPiUj6FST08kmonbfZuk3Kc5cs1zWZOlvdXTFRtxR+rrvMT/dFKVoVCNRKU9y5etXFg5ULNRppbNpes/FvL+GF3IsTHOC3DaxlK28bYnvAf6S4KMkn68qyUj8Eip9Fjx4jCWIrDTDSRpKG0BKR9wFKVvjCMPZWCmuby4unzV5uT97bPWlKVmcwpSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUApSlAKUpQClKUB//Z" alt="RTA">
+    <div class="hdr-div"></div>
+    <div class="hdr-t"><h1>Bus Department &mdash; HSE Dashboard</h1><p>Health, Safety &amp; Environment &middot; Dubai Transport Network &middot; 2026</p></div>
+  </div>
+  <div class="navs">
+    <button class="nb on" onclick="showPg('dash')">&#128202; Dashboard</button>
+    <button class="nb" onclick="showPg('upload')">&#128193; Data Manager</button>
+  </div>
+</header>
+
+<div id="pg-dash" class="pg on">
+  <div id="dtabs" class="dtabs"></div>
+  <div id="dvs"></div>
+  <div id="empty" class="empty" style="display:none">
+    <div style="font-size:52px;opacity:.2">&#128202;</div>
+    <div style="font-family:'Syne',sans-serif;font-size:18px;font-weight:800;color:var(--hd)">No Data Loaded</div>
+    <div style="font-size:13px;color:var(--muted)">Go to Data Manager to upload your Excel file.</div>
+    <button class="btn btn-r" onclick="showPg('upload')">Add Data</button>
+  </div>
+</div>
+
+<div id="pg-upload" class="pg">
+  <div class="ugrid">
+    <div class="ucard">
+      <div class="ucard-t">&#128228; Upload Excel File</div>
+      <div class="ucard-s">Upload Master_file_YYYY.xlsx &mdash; all month sheets parsed automatically</div>
+      <div class="dz" id="dz">
+        <input type="file" id="fi" accept=".xlsx,.xls" onchange="handleFile(this.files[0])">
+        <div style="font-size:30px;margin-bottom:8px">&#128202;</div>
+        <div style="font-family:'Syne',sans-serif;font-size:13px;font-weight:800;color:var(--hd)">Drop Excel file here</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px">.xlsx or .xls &middot; Bus Department HSE format</div>
+      </div>
+      <div id="plog" class="plog" style="display:none"></div>
+    </div>
+    <div class="ucard">
+      <div class="ucard-t">&#128197; Loaded Months</div>
+      <div class="ucard-s">Months currently in dashboard. Remove to delete from view.</div>
+      <div id="mlist" class="mlist"><div style="color:var(--muted);font-size:12px;text-align:center;padding:18px">No months loaded yet</div></div>
+    </div>
+  </div>
+  <div class="ucard">
+    <button class="acc-btn" onclick="togAcc('ab','aa')">&#9998;&nbsp; Manually Enter Monthly Data <span id="aa" style="font-size:10px;color:var(--muted)">&#9660;</span></button>
+    <div id="ab" class="acc-body">
+      <div style="margin-top:14px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+          <div><label>Month Name (e.g. Mar 2026)</label><input type="text" id="mname" placeholder="Mar 2026"></div>
+          <div style="display:flex;align-items:flex-end"><button class="btn btn-r" onclick="saveManual()" style="width:100%">&#128190; Save Month</button></div>
+        </div>
+        <div style="font-size:12px;font-weight:700;color:var(--hd);margin-bottom:6px">&#127981; Bus Depots</div>
+        <div class="etw">
+          <table class="et"><thead><tr><th>Depot</th><th>Fatal</th><th>Mod.Inj</th><th>Min.Inj</th><th>NearMiss</th><th>Acc.*</th><th>PropDmg</th><th>OccIll</th><th>LTI</th><th>Alerts</th><th>Insp</th><th>Hazard</th><th>Train</th><th>TBT</th><th>TotAcc</th><th>Red</th><th>Green</th><th>Other</th></tr></thead>
+          <tbody id="deb"></tbody></table>
+        </div>
+        <div style="font-size:12px;font-weight:700;color:var(--hd);margin:12px 0 6px">&#128651; Bus Stations</div>
+        <div class="etw">
+          <table class="et"><thead><tr><th>Station</th><th>Fatal</th><th>Mod.Inj</th><th>Min.Inj</th><th>NearMiss</th><th>Acc.*</th><th>PropDmg</th><th>OccIll</th><th>LTI</th><th>Alerts</th><th>Insp</th><th>Hazard</th><th>Train</th><th>TBT</th></tr></thead>
+          <tbody id="stb"></tbody></table>
+        </div>
+        <div style="font-size:10px;color:var(--muted);margin-top:6px">* Accidents within asset boundary</div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"><span id="ti"></span>&nbsp;<span id="tm"></span></div>
+<script>
+Chart.register(ChartDataLabels);
+const DEPOTS=['Al Aweer','Ruwayya','Jebal Ali','Al Qouz','Al Qusais','KHawaneej','Etisalat'];
+const STATIONS=['Abu Hail','Al Ghubaiba','Al Jafiliya','MAX Station','Al Karama','Al Quoz','Al Qusais Stn','Baraha','Burj Khalifa','Business Bay 1','Business Bay 2','Deira City Center','Etisalat Stn','Gold Souq','Hatta','Ibn Battuta','International City','Jebel Ali Stn','Mall of Emirates','On Passive','Oud Metha','Rashidiya Metro','Satwa','Stadium Metro','Union'];
+const SK='hse_v7';
+function ld(){try{const d=localStorage.getItem(SK);return d?JSON.parse(d):{}}catch(e){return {}}}
+function sd(d){try{localStorage.setItem(SK,JSON.stringify(d))}catch(e){}}
+const num=v=>isNaN(+v)?0:+v;
+
+const TC={fatal:{icon:'#c62828',m:'#e53935',y:'#b71c1c'},modInj:{icon:'#e65100',m:'#f4511e',y:'#bf360c'},minInj:{icon:'#827717',m:'#9e8d00',y:'#6d6d00'},nearMiss:{icon:'#1b5e20',m:'#2e7d32',y:'#1b5e20'},propDmg:{icon:'#4a148c',m:'#6a1b9a',y:'#1a237e'},occIll:{icon:'#004d40',m:'#00695c',y:'#004d40'},lti:{icon:'#006064',m:'#00838f',y:'#004d50'},incident:{icon:'#0d47a1',m:'#1565c0',y:'#0d47a1'},alerts:{icon:'#1b5e20',m:'#2e7d32',y:'#1b5e20'},insp:{icon:'#0d47a1',m:'#1565c0',y:'#0d47a1'},train:{icon:'#e65100',m:'#f57f17',y:'#bf360c'},tbt:{icon:'#424242',m:'#616161',y:'#424242'},hazard:{icon:'#bf360c',m:'#d84315',y:'#8d2904'},accRed:{icon:'#b71c1c',m:'#c62828',y:'#8d1010'},accGreen:{icon:'#1b5e20',m:'#2e7d32',y:'#1b5e20'},accOther:{icon:'#424242',m:'#616161',y:'#424242'},accTotal:{icon:'#0d47a1',m:'#1565c0',y:'#0d47a1'}};
+
+function tile(emoji,key,lbl,mVal,yVal){
+  const c=TC[key]||{icon:'#333',m:'#555',y:'#222'};
+  const fmt=v=>v>=1000?v.toLocaleString():String(v).padStart(2,'0');
+  return `<div class="mt-row"><div class="mt-icon" style="background:${c.icon}">${emoji}</div><div class="mt-val" style="background:${c.m}"><div class="mt-num">${fmt(mVal)}</div><div class="mt-lbl">${lbl}<br>this Month</div></div><div class="mt-val" style="background:${c.y}"><div class="mt-num">${fmt(yVal)}</div><div class="mt-lbl">${lbl}<br>YTD</div></div></div>`;
+}
+function tileComb(emoji,key,lbl,total){
+  const c=TC[key]||{icon:'#333',m:'#555'};
+  const fmt=v=>v>=1000?v.toLocaleString():String(v).padStart(2,'0');
+  return `<div class="mt-row"><div class="mt-icon" style="background:${c.icon}">${emoji}</div><div class="mt-val" style="background:${c.m};flex:2"><div class="mt-num">${fmt(total)}</div><div class="mt-lbl">${lbl}<br><em style="font-style:normal;font-size:9px;opacity:.8">Combined Total</em></div></div></div>`;
+}
+function kc(ico,lbl,val,sub,cls){return `<div class="kc ${cls}"><div class="kc-lbl">${lbl}</div><div class="kc-val">${val}</div><div class="kc-sub">${sub}</div></div>`;}
+
+const C={red:'rgba(220,38,38,.85)',amber:'rgba(217,119,6,.85)',green:'rgba(22,163,74,.85)',blue:'rgba(37,99,235,.85)',purple:'rgba(124,58,237,.85)',cyan:'rgba(8,145,178,.85)',text:'#64748b',grid:'rgba(0,0,0,.05)'};
+const mPal=['rgba(200,16,46,.85)','rgba(37,99,235,.85)','rgba(22,163,74,.85)','rgba(124,58,237,.85)','rgba(217,119,6,.85)','rgba(8,145,178,.85)'];
+
+let charts={};
+function mkC(id,type,data,opts){const c=document.getElementById(id);if(!c)return;charts[id]=new Chart(c,{type,data,options:opts});}
+function killC(){Object.values(charts).forEach(c=>{try{c.destroy()}catch(e){}});charts={};}
+
+const intTk={stepSize:1,precision:0,callback:v=>Number.isInteger(v)?v:null};
+function dlBar(anchor,align,color,minShow,sz){return{display:ctx=>num(ctx.dataset.data[ctx.dataIndex])>=(minShow||1),color:color||'#333',anchor:anchor||'end',align:align||'end',offset:3,font:{family:'DM Sans',size:sz||10,weight:'700'},formatter:v=>Math.round(v),clamp:true,clip:false};}
+function dlInside(minShow,sz){return{display:ctx=>num(ctx.dataset.data[ctx.dataIndex])>=(minShow||3),color:'#fff',anchor:'center',align:'center',offset:0,font:{family:'DM Sans',size:sz||10,weight:'700'},formatter:v=>Math.round(v)};}
+function vBarCfg(){return{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:C.text,font:{family:'DM Sans',size:10},boxWidth:10,padding:10}},tooltip:{mode:'index',intersect:false},datalabels:dlBar()},scales:{x:{grid:{color:C.grid},ticks:{color:C.text,font:{size:10}}},y:{grid:{color:C.grid},ticks:{...intTk,color:C.text,font:{size:10}},beginAtZero:true}}};}
+function hBarCfg(){return{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{labels:{color:C.text,font:{family:'DM Sans',size:10},boxWidth:10,padding:10}},tooltip:{mode:'index',intersect:false},datalabels:dlBar('end','right',C.text,1,9)},layout:{padding:{right:30}},scales:{x:{grid:{color:C.grid},ticks:{...intTk,color:C.text,font:{size:10}},beginAtZero:true},y:{grid:{color:C.grid},ticks:{color:C.text,font:{size:10}}}}};}
+function hStackCfg(){return{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{labels:{color:C.text,font:{family:'DM Sans',size:10},boxWidth:10,padding:10}},tooltip:{mode:'index',intersect:false},datalabels:dlInside(3,10)},scales:{x:{grid:{color:C.grid},ticks:{...intTk,color:C.text,font:{size:10}},beginAtZero:true,stacked:true},y:{grid:{color:C.grid},ticks:{color:C.text,font:{size:10}},stacked:true}}};}
+function lineCfg(){return{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:C.text,font:{family:'DM Sans',size:10},boxWidth:10,padding:10}},datalabels:{display:ctx=>num(ctx.dataset.data[ctx.dataIndex])>0,color:'#1a202c',anchor:'top',align:'top',offset:4,font:{family:'DM Sans',size:10,weight:'700'},formatter:v=>Math.round(v),clamp:true}},scales:{x:{grid:{color:C.grid},ticks:{color:C.text,font:{size:10}}},y:{grid:{color:C.grid},ticks:{...intTk,color:C.text,font:{size:10}},beginAtZero:true}}};}
+function radCfg(){return{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:C.text,font:{size:10},boxWidth:10}},datalabels:{display:false}},scales:{r:{grid:{color:C.grid},angleLines:{color:C.grid},pointLabels:{color:C.text,font:{size:9}},ticks:{...intTk,color:C.text,backdropColor:'transparent',font:{size:8}}}}};}
+
+function rD(dep,k){return dep.reduce((a,d)=>a+num(d[k]),0);}
+function rS(stn,k){return stn.reduce((a,s)=>a+num(s[k]),0);}
+function ytdDep(data,keys,k){return keys.reduce((a,mk)=>(data[mk]?.depots||[]).reduce((b,d)=>b+num(d[k]),0)+a,0);}
+function ytdStn(data,keys,k){return keys.reduce((a,mk)=>(data[mk]?.stations||[]).reduce((b,s)=>b+num(s[k]),0)+a,0);}
+
+// LTI icon changed to 🤚 (raised back of hand = hand injury / broken hand)
+function lagDepTiles(dep,ytdD,comb){const ym=ytdD||(()=>0);const tl=(e,k,l,mv,yv)=>comb?tileComb(e,k,l,mv):tile(e,k,l,mv,yv);return `<div class="tiles-grid"><div>${tl('&#x1F494;','fatal','Fatalities',rD(dep,'fatalities'),ym('fatalities'))}${tl('&#x1FA79;','minInj','Minor Injuries',rD(dep,'minorInj'),ym('minorInj'))}${tl('&#127963;','propDmg','Property Damages',rD(dep,'propDamage'),ym('propDamage'))}${tl('&#x1F915;','lti','LTI',rD(dep,'lti'),ym('lti'))}</div><div>${tl('&#x1F9D1;&#x200D;&#x1F9BD;','modInj','Moderate Injuries',rD(dep,'modInj'),ym('modInj'))}${tl('&#x26A0;','nearMiss','Near Miss',rD(dep,'nearMiss'),ym('nearMiss'))}${tl('&#x1F912;','occIll','Occupational Illness',rD(dep,'occIll'),ym('occIll'))}${tl('&#x1F6A8;','incident','Total Incidents',rD(dep,'accidents')+rD(dep,'propDamage'),ym('accidents')+ym('propDamage'))}</div></div>`;}
+function lagStnTiles(stn,ytdS,comb){const ys=ytdS||(()=>0);const tl=(e,k,l,mv,yv)=>comb?tileComb(e,k,l,mv):tile(e,k,l,mv,yv);return `<div class="tiles-grid"><div>${tl('&#x1F494;','fatal','Fatalities',rS(stn,'fat'),ys('fat'))}${tl('&#x1FA79;','minInj','Minor Injuries',rS(stn,'min'),ys('min'))}${tl('&#127963;','propDmg','Property Damages',rS(stn,'pd'),ys('pd'))}${tl('&#x1F915;','lti','LTI',rS(stn,'lti'),ys('lti'))}</div><div>${tl('&#x1F9D1;&#x200D;&#x1F9BD;','modInj','Moderate Injuries',rS(stn,'mod'),ys('mod'))}${tl('&#x26A0;','nearMiss','Near Miss',rS(stn,'nm'),ys('nm'))}${tl('&#x1F912;','occIll','Occupational Illness',rS(stn,'oi'),ys('oi'))}${tl('&#x1F6A8;','incident','Total Incidents',rS(stn,'acc')+rS(stn,'pd'),ys('acc')+ys('pd'))}</div></div>`;}
+function leadDepTiles(dep,ytdD,comb){const ym=ytdD||(()=>0);const tl=(e,k,l,mv,yv)=>comb?tileComb(e,k,l,mv):tile(e,k,l,mv,yv);return `<div class="tiles-grid"><div>${tl('&#x1F4E2;','alerts','Safety Alerts',rD(dep,'safetyAlerts'),ym('safetyAlerts'))}${tl('&#x1F4CB;','train','HSE Training',rD(dep,'training'),ym('training'))}${tl('&#x26A0;','hazard','Hazard Notification',rD(dep,'hazardNotif'),ym('hazardNotif'))}</div><div>${tl('&#x1F50D;','insp','HSE Inspections',rD(dep,'inspections'),ym('inspections'))}${tl('&#x1F4AC;','tbt','Toolbox Talks',rD(dep,'toolbox'),ym('toolbox'))}</div></div>`;}
+function leadStnTiles(stn,ytdS,comb){const ys=ytdS||(()=>0);const tl=(e,k,l,mv,yv)=>comb?tileComb(e,k,l,mv):tile(e,k,l,mv,yv);return `<div class="tiles-grid"><div>${tl('&#x1F50D;','insp','HSE Inspections',rS(stn,'ins'),ys('ins'))}${tl('&#x1F4CB;','train','HSE Training',rS(stn,'tr'),ys('tr'))}</div><div>${tl('&#x26A0;','hazard','Hazard Notification',rS(stn,'hz'),ys('hz'))}${tl('&#x1F4AC;','tbt','Toolbox Talks',rS(stn,'tb'),ys('tb'))}</div></div>`;}
+function accDepTiles(dep,ytdD,comb){const ym=ytdD||(()=>0);const tl=(e,k,l,mv,yv)=>comb?tileComb(e,k,l,mv):tile(e,k,l,mv,yv);return `<div class="tiles-grid"><div>${tl('&#x1F68C;','accTotal','Total Bus Accidents',rD(dep,'accTotal'),ym('accTotal'))}${tl('&#x1F534;','accRed','Red Accidents',rD(dep,'accRed'),ym('accRed'))}</div><div>${tl('&#x1F7E2;','accGreen','Green Accidents',rD(dep,'accGreen'),ym('accGreen'))}${tl('&#x26AB;','accOther','Other Accidents',rD(dep,'accOther'),ym('accOther'))}</div></div>`;}
+
+// ── AUDIT SECTION (matching PPT reference style) ──
+function auditSection(audit,label){
+  const a=audit||{srrpd:{total:0,ca:0,ev:0,closed:0,open:0,overdue:0},qhss:{total:0,ca:0,ev:0,closed:0,open:0,overdue:0},bsi:{total:0,ca:0,ev:0,closed:0,open:0,overdue:0}};
+  const rows=[
+    {lbl:'Total Number of<br>HSE Audit Findings',key:'total',bg:'#0d47a1'},
+    {lbl:'Corrective Action<br>Approved',key:'ca',bg:'#1a237e'},
+    {lbl:'Evidences<br>Submitted',key:'ev',bg:'#0097a7'},
+    {lbl:'Findings Closed',key:'closed',bg:'#2e7d32'},
+    {lbl:'Findings Open',key:'open',bg:'#f9a825'},
+    {lbl:'Findings<br>Overdue',key:'overdue',bg:'#6a1b9a'},
+  ];
+  const vcell=(val,bg)=>`<td style="background:${bg};color:#fff;text-align:center;font-family:'Syne',sans-serif;font-size:28px;font-weight:800;padding:18px 12px;border:3px solid #f8f9fc;min-width:130px;vertical-align:middle">${String(val).padStart(2,'0')}</td>`;
+  const rowsH=rows.map(r=>`<tr><td style="background:#1a237e;color:#fff;text-align:center;font-size:12px;font-weight:600;padding:18px 16px;border:3px solid #f8f9fc;min-width:175px;line-height:1.5;vertical-align:middle">${r.lbl}</td>${vcell(a.srrpd[r.key],r.bg)}${vcell(a.qhss[r.key],r.bg)}${vcell(a.bsi[r.key],r.bg)}</tr>`).join('');
+  return `<div class="sep"></div>
+  <div class="sec"><span class="sec-pill" style="background:#e8eaf6;color:#283593;border:1px solid #9fa8da;font-size:10px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:.8px;text-transform:uppercase">AUDIT FINDINGS</span><div><div class="sec-title">${label} — Audits &amp; Other Findings Status</div><div class="sec-sub">Status of HSE audit findings: SRRPD, QHSS &amp; BSI External audits</div></div></div>
+  <div class="ss" style="padding:0;overflow:hidden">
+    <div style="background:#1a237e;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:16px">
+      <span style="color:#fff;font-size:13px;font-weight:700">Bus Department</span>
+      <span style="color:#fff;font-size:14px;font-weight:700;letter-spacing:.3px">Audits and other findings status</span>
+      <span style="color:#fff;font-size:13px;font-weight:700">${label}</span>
+    </div>
+    <div style="padding:22px;overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse;min-width:520px">
+        <thead><tr>
+          <th style="border:3px solid #f8f9fc;padding:14px 18px;background:#f5f7ff;min-width:175px"></th>
+          <th style="background:#1565c0;color:#fff;text-align:center;font-size:14px;font-weight:700;padding:14px 20px;border:3px solid #f8f9fc">SRRPD I-Audit</th>
+          <th style="background:#d81b60;color:#fff;text-align:center;font-size:14px;font-weight:700;padding:14px 20px;border:3px solid #f8f9fc">QHSS I-Audit</th>
+          <th style="background:#c62828;color:#fff;text-align:center;font-size:14px;font-weight:700;padding:14px 20px;border:3px solid #f8f9fc">BSI External Audit</th>
+        </tr></thead>
+        <tbody>${rowsH}</tbody>
+      </table>
+      <div style="margin-top:16px;padding-top:12px;border-top:1px solid #e2e8f0">
+        <p style="font-size:11px;color:#1565c0;margin-bottom:5px">&#10145; QHSS conducted 2025 Internal audit on first week of April 2025, Findings issued on 17.07.2025</p>
+        <p style="font-size:11px;color:#1565c0;margin-bottom:5px">&#10145; SRRPD iAudit conducted on 29<sup>th</sup> April 2025, Findings issued on June 17, 2025.</p>
+        <p style="font-size:11px;color:#1565c0">&#10145; BSI external audit (ISO 14001+ 45001) was conducted on 18<sup>th</sup> Sep 2025 and findings issued on October 2<sup>nd</sup>, 2025</p>
+      </div>
+    </div>
+  </div>`;
+}
+
+function depotTable(dep){
+  const rows=dep.map(d=>`<tr><td>${d.name}</td><td>${d.fatalities>0?`<span class="br br-r">${d.fatalities}</span>`:'<span class="bz">—</span>'}</td><td>${d.modInj>0?`<span class="br br-r">${d.modInj}</span>`:'<span class="bz">—</span>'}</td><td>${d.minorInj>0?`<span class="br br-a">${d.minorInj}</span>`:'<span class="bz">—</span>'}</td><td>${d.nearMiss>0?`<span class="br br-a">${d.nearMiss}</span>`:'<span class="bz">—</span>'}</td><td>${d.accidents>0?`<span class="br br-a">${d.accidents}</span>`:'<span class="bz">—</span>'}</td><td>${d.propDamage>0?`<span class="br br-a">${d.propDamage}</span>`:'<span class="bz">—</span>'}</td><td>${d.lti>0?`<span class="br br-r">${d.lti}</span>`:'<span class="bz">—</span>'}</td></tr>`).join('');
+  return `<div class="tw"><table><thead><tr><th>Depot</th><th>Fatal.</th><th>Mod.Inj</th><th>Min.Inj</th><th>Near Miss</th><th>Accidents*</th><th>Prop.Dmg</th><th>LTI</th></tr></thead><tbody>${rows}<tr class="total-row"><td>TOTAL</td><td>${rD(dep,'fatalities')}</td><td>${rD(dep,'modInj')}</td><td>${rD(dep,'minorInj')}</td><td>${rD(dep,'nearMiss')}</td><td>${rD(dep,'accidents')}</td><td>${rD(dep,'propDamage')}</td><td>${rD(dep,'lti')}</td></tr></tbody></table></div>`;}
+function stnTable(stn){
+  const act=stn.filter(s=>s.fat+s.mod+s.min+s.nm+s.acc+s.pd+s.lti>0);
+  if(!act.length)return `<p style="color:var(--muted);font-size:12px;padding:12px;text-align:center">&#9989; No incidents at any station this month</p>`;
+  return `<div class="tw"><table><thead><tr><th>Station</th><th>Fatal.</th><th>Mod.Inj</th><th>Min.Inj</th><th>Near Miss</th><th>Accidents*</th><th>Prop.Dmg</th><th>LTI</th></tr></thead><tbody>${act.map(s=>`<tr><td>${s.name}</td><td>${s.fat>0?`<span class="br br-r">${s.fat}</span>`:'<span class="bz">—</span>'}</td><td>${s.mod>0?`<span class="br br-r">${s.mod}</span>`:'<span class="bz">—</span>'}</td><td>${s.min>0?`<span class="br br-a">${s.min}</span>`:'<span class="bz">—</span>'}</td><td>${s.nm>0?`<span class="br br-a">${s.nm}</span>`:'<span class="bz">—</span>'}</td><td>${s.acc>0?`<span class="br br-a">${s.acc}</span>`:'<span class="bz">—</span>'}</td><td>${s.pd>0?`<span class="br br-a">${s.pd}</span>`:'<span class="bz">—</span>'}</td><td>${s.lti>0?`<span class="br br-r">${s.lti}</span>`:'<span class="bz">—</span>'}</td></tr>`).join('')}</tbody></table></div>`;}
+
+// ── RENDER MONTH ──
+function renderMonth(m,key,data,keys){
+  const el=document.getElementById('dv-'+key);if(!el)return;
+  const dep=m.depots||[],stn=m.stations||[];
+  const DNAMES=dep.map(d=>d.name);
+  const ytdD=k=>ytdDep(data,keys,k);
+  const ytdS=k=>ytdStn(data,keys,k);
+  const stnNames=stn.map(s=>s.name);
+  const actStn=stn.filter(s=>s.acc+s.min+s.nm+s.pd+s.fat>0);
+  const combInc=rD(dep,'accidents')+rD(dep,'propDamage')+rS(stn,'acc')+rS(stn,'pd')+rS(stn,'min');
+  const combAl=rD(dep,'safetyAlerts')+rS(stn,'al');
+  const combTBT=rD(dep,'toolbox')+rS(stn,'tb');
+  const combInsp=rD(dep,'inspections')+rS(stn,'ins');
+
+  el.innerHTML=`
+  <div class="kpi-row">
+    ${kc('&#x1F6A8;','Total Incidents',combInc,'Bus Depots + Bus Stations combined','kr')}
+    ${kc('&#x1F4E2;','Safety Alerts',combAl,'All locations combined','kg')}
+    ${kc('&#x1F4AC;','Toolbox Talks',combTBT,'Depots + Stations combined','kb')}
+    ${kc('&#x1F50D;','Inspections',combInsp,'Depots + Stations combined','kb')}
+    ${kc('&#x1F68C;','Total Bus Accidents',rD(dep,'accTotal'),'Depot accidents total','ko')}
+    ${kc('&#x1F534;','Red Accidents',rD(dep,'accRed'),'Driver at fault','kr')}
+  </div>
+
+  <div class="sec"><span class="sec-pill sp-lag">LAGGING INDICATORS</span><div><div class="sec-title">${m.month} — Overall HSE Statistics</div><div class="sec-sub">Reactive metrics: incidents that have already occurred</div></div></div>
+
+  <div class="ss">
+    <div class="ssh"><span class="sec-pill sp-dep">BUS DEPOTS</span><span class="sst">HSE Lagging Indicators — ${m.month}</span></div>
+    ${lagDepTiles(dep,ytdD)}
+    <div class="g2">
+      <div class="cc"><div class="ct">Bus Depot HSE Lagging Indicators</div><div class="cd">Accidents, Property Damage &amp; Injuries per depot</div><div style="height:220px"><canvas id="ch_${key}_dlag"></canvas></div></div>
+      <div class="cc"><div class="ct">Depot Incident Detail Table</div><div class="cd">All lagging metrics — ${m.month}</div>${depotTable(dep)}</div>
+    </div>
+  </div>
+
+  <div class="ss">
+    <div class="ssh"><span class="sec-pill sp-stn">BUS STATIONS</span><span class="sst">HSE Lagging Indicators — ${m.month}</span></div>
+    ${lagStnTiles(stn,ytdS)}
+    <div class="g2">
+      <div class="cc"><div class="ct">Bus Station HSE Lagging Indicators</div><div class="cd">Only stations with recorded incidents shown</div><div style="height:${Math.max(180,actStn.length*30)}px"><canvas id="ch_${key}_slag"></canvas></div></div>
+      <div class="cc"><div class="ct">Station Incident Table</div><div class="cd">Non-zero incidents only</div>${stnTable(stn)}</div>
+    </div>
+  </div>
+
+  <div class="sep"></div>
+  <div class="sec"><span class="sec-pill sp-lead">LEADING INDICATORS</span><div><div class="sec-title">${m.month} — Proactive Safety Activities</div><div class="sec-sub">Preventive metrics: safety activities conducted</div></div></div>
+
+  <div class="ss">
+    <div class="ssh"><span class="sec-pill sp-dep">BUS DEPOTS</span><span class="sst">HSE Leading Indicators — ${m.month}</span></div>
+    ${leadDepTiles(dep,ytdD)}
+    <div class="g2">
+      <div class="cc"><div class="ct">Safety Alerts &amp; Toolbox Talks per Depot</div><div class="cd">${m.month}</div><div style="height:220px"><canvas id="ch_${key}_dlead1"></canvas></div></div>
+      <div class="cc"><div class="ct">Inspections, Training &amp; Hazard Notifications per Depot</div><div class="cd">${m.month}</div><div style="height:220px"><canvas id="ch_${key}_dlead2"></canvas></div></div>
+    </div>
+  </div>
+
+  <div class="ss">
+    <div class="ssh"><span class="sec-pill sp-stn">BUS STATIONS</span><span class="sst">HSE Leading Indicators — ${m.month}</span></div>
+    ${leadStnTiles(stn,ytdS)}
+    <div class="g2">
+      <div class="cc"><div class="ct">Station Inspections &amp; Hazard Notifications</div><div class="cd">${m.month}</div><div style="height:340px"><canvas id="ch_${key}_slead1"></canvas></div></div>
+      <div class="cc"><div class="ct">Station Toolbox Talks</div><div class="cd">${m.month}</div><div style="height:340px"><canvas id="ch_${key}_slead2"></canvas></div></div>
+    </div>
+  </div>
+
+  <div class="sep"></div>
+  <div class="sec"><span class="sec-pill sp-acc">BUS ACCIDENTS</span><div><div class="sec-title">${m.month} — Bus Accident Analysis (Depots)</div><div class="sec-sub">Red, Green and Other accident breakdown per depot</div></div></div>
+  <div class="ss">
+    <div class="ssh"><span class="sec-pill sp-dep">BUS DEPOTS</span><span class="sst">Bus Accident Breakdown — ${m.month}</span></div>
+    ${accDepTiles(dep,ytdD)}
+    <div class="g2">
+      <div class="cc"><div class="ct">Accidents by Category per Depot</div><div class="cd">Red &#x25CF; Green &#x25CF; Others — stacked</div><div style="height:260px"><canvas id="ch_${key}_acc"></canvas></div></div>
+      <div class="cc"><div class="ct">Total vs Red Accidents per Depot</div><div class="cd">Side-by-side comparison</div><div style="height:260px"><canvas id="ch_${key}_accT"></canvas></div></div>
+    </div>
+  </div>
+
+  ${auditSection(m.audit,m.month)}`;
+
+  const k=key;
+  mkC('ch_'+k+'_dlag','bar',{labels:DNAMES,datasets:[{label:'Accidents',data:dep.map(d=>num(d.accidents)),backgroundColor:C.red,borderRadius:3},{label:'Prop.Damage',data:dep.map(d=>num(d.propDamage)),backgroundColor:C.amber,borderRadius:3},{label:'Minor Injury',data:dep.map(d=>num(d.minorInj)),backgroundColor:C.blue,borderRadius:3},{label:'Near Miss',data:dep.map(d=>num(d.nearMiss)),backgroundColor:C.purple,borderRadius:3}]},vBarCfg());
+  const sa=actStn.length?actStn:[{name:'No incidents',acc:0,min:0,nm:0,pd:0}];
+  mkC('ch_'+k+'_slag','bar',{labels:sa.map(s=>s.name),datasets:[{label:'Accidents',data:sa.map(s=>num(s.acc)),backgroundColor:C.red,borderRadius:3},{label:'Minor Inj',data:sa.map(s=>num(s.min)),backgroundColor:C.amber,borderRadius:3},{label:'Near Miss',data:sa.map(s=>num(s.nm)),backgroundColor:C.purple,borderRadius:3},{label:'Prop.Dmg',data:sa.map(s=>num(s.pd)),backgroundColor:C.blue,borderRadius:3}]},hBarCfg());
+  mkC('ch_'+k+'_dlead1','bar',{labels:DNAMES,datasets:[{label:'Safety Alerts',data:dep.map(d=>num(d.safetyAlerts)),backgroundColor:C.green,borderRadius:4},{label:'Toolbox Talks',data:dep.map(d=>num(d.toolbox)),backgroundColor:C.blue,borderRadius:4}]},vBarCfg());
+  mkC('ch_'+k+'_dlead2','bar',{labels:DNAMES,datasets:[{label:'Inspections',data:dep.map(d=>num(d.inspections)),backgroundColor:C.cyan,borderRadius:4},{label:'Training',data:dep.map(d=>num(d.training)),backgroundColor:C.amber,borderRadius:4},{label:'Hazard Notif',data:dep.map(d=>num(d.hazardNotif)),backgroundColor:C.red,borderRadius:4}]},vBarCfg());
+  mkC('ch_'+k+'_slead1','bar',{labels:stnNames,datasets:[{label:'Inspections',data:stn.map(s=>num(s.ins)),backgroundColor:C.blue,borderRadius:3},{label:'Hazard Notif',data:stn.map(s=>num(s.hz)),backgroundColor:C.red,borderRadius:3}]},hBarCfg());
+  mkC('ch_'+k+'_slead2','bar',{labels:stnNames,datasets:[{label:'Toolbox Talks',data:stn.map(s=>num(s.tb)),backgroundColor:C.green,borderRadius:3}]},hBarCfg());
+  mkC('ch_'+k+'_acc','bar',{labels:DNAMES,datasets:[{label:'Red',data:dep.map(d=>num(d.accRed)),backgroundColor:'rgba(220,38,38,.85)',borderRadius:3},{label:'Green',data:dep.map(d=>num(d.accGreen)),backgroundColor:'rgba(22,163,74,.85)',borderRadius:3},{label:'Others',data:dep.map(d=>num(d.accOther)),backgroundColor:'rgba(107,114,128,.85)',borderRadius:3}]},hStackCfg());
+  mkC('ch_'+k+'_accT','bar',{labels:DNAMES,datasets:[{label:'Total',data:dep.map(d=>num(d.accTotal)),backgroundColor:C.blue,borderRadius:4},{label:'Red',data:dep.map(d=>num(d.accRed)),backgroundColor:'rgba(220,38,38,.85)',borderRadius:4}]},vBarCfg());
+}
+
+// ── RENDER COMBINED ──
+function renderCombined(data,keys){
+  const el=document.getElementById('dv-combined');
+  const months=keys.map(k=>data[k]);
+  const DNAMES=(months[0]?.depots||[]).map(d=>d.name)||DEPOTS;
+  const SNAMES=STATIONS;
+  const ytdD=k=>ytdDep(data,keys,k);
+  const ytdS=k=>ytdStn(data,keys,k);
+  const fakeDep=DEPOTS.map((name,i)=>({name,fatalities:months.reduce((a,m)=>a+num((m.depots||[])[i]?.fatalities),0),modInj:months.reduce((a,m)=>a+num((m.depots||[])[i]?.modInj),0),minorInj:months.reduce((a,m)=>a+num((m.depots||[])[i]?.minorInj),0),nearMiss:months.reduce((a,m)=>a+num((m.depots||[])[i]?.nearMiss),0),accidents:months.reduce((a,m)=>a+num((m.depots||[])[i]?.accidents),0),propDamage:months.reduce((a,m)=>a+num((m.depots||[])[i]?.propDamage),0),occIll:months.reduce((a,m)=>a+num((m.depots||[])[i]?.occIll),0),lti:months.reduce((a,m)=>a+num((m.depots||[])[i]?.lti),0),safetyAlerts:months.reduce((a,m)=>a+num((m.depots||[])[i]?.safetyAlerts),0),inspections:months.reduce((a,m)=>a+num((m.depots||[])[i]?.inspections),0),hazardNotif:months.reduce((a,m)=>a+num((m.depots||[])[i]?.hazardNotif),0),training:months.reduce((a,m)=>a+num((m.depots||[])[i]?.training),0),toolbox:months.reduce((a,m)=>a+num((m.depots||[])[i]?.toolbox),0),accTotal:months.reduce((a,m)=>a+num((m.depots||[])[i]?.accTotal),0),accRed:months.reduce((a,m)=>a+num((m.depots||[])[i]?.accRed),0),accGreen:months.reduce((a,m)=>a+num((m.depots||[])[i]?.accGreen),0),accOther:months.reduce((a,m)=>a+num((m.depots||[])[i]?.accOther),0)}));
+  const fakeStn=STATIONS.map(name=>{const rows=months.map(m=>(m.stations||[]).find(s=>s.name===name)||{fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:0,hz:0,tr:0,tb:0});return{name,fat:rows.reduce((a,r)=>a+num(r.fat),0),mod:rows.reduce((a,r)=>a+num(r.mod),0),min:rows.reduce((a,r)=>a+num(r.min),0),nm:rows.reduce((a,r)=>a+num(r.nm),0),acc:rows.reduce((a,r)=>a+num(r.acc),0),pd:rows.reduce((a,r)=>a+num(r.pd),0),oi:rows.reduce((a,r)=>a+num(r.oi),0),lti:rows.reduce((a,r)=>a+num(r.lti),0),al:rows.reduce((a,r)=>a+num(r.al),0),ins:rows.reduce((a,r)=>a+num(r.ins),0),hz:rows.reduce((a,r)=>a+num(r.hz),0),tr:rows.reduce((a,r)=>a+num(r.tr),0),tb:rows.reduce((a,r)=>a+num(r.tb),0)};});
+  const actStn=fakeStn.filter(s=>s.acc+s.min+s.nm+s.pd>0);
+  const combInc=rD(fakeDep,'accidents')+rD(fakeDep,'propDamage')+rS(fakeStn,'acc')+rS(fakeStn,'pd')+rS(fakeStn,'min');
+  const latestAudit=data[keys[keys.length-1]]?.audit;
+
+  el.innerHTML=`
+  <div class="kpi-row">
+    ${kc('&#x1F6A8;','Total Incidents',combInc,'Depots + Stations combined','kr')}
+    ${kc('&#x1F4E2;','Safety Alerts',rD(fakeDep,'safetyAlerts')+rS(fakeStn,'al'),'All locations combined','kg')}
+    ${kc('&#x1F4AC;','Toolbox Talks',rD(fakeDep,'toolbox')+rS(fakeStn,'tb'),'Depots + Stations combined','kb')}
+    ${kc('&#x1F50D;','Inspections',rD(fakeDep,'inspections')+rS(fakeStn,'ins'),'Depots + Stations combined','kb')}
+    ${kc('&#x1F68C;','Total Bus Accidents',rD(fakeDep,'accTotal'),'All depots combined','ko')}
+    ${kc('&#x1F534;','Red Accidents',rD(fakeDep,'accRed'),'Driver at fault','kr')}
+  </div>
+
+  <div class="sec"><span class="sec-pill sp-lag">LAGGING INDICATORS</span><div><div class="sec-title">Overall HSE Statistics — All Months Combined</div><div class="sec-sub">Cumulative incident data across all loaded months</div></div></div>
+  <div class="ss"><div class="ssh"><span class="sec-pill sp-dep">BUS DEPOTS</span><span class="sst">HSE Lagging Indicators — Combined</span></div>${lagDepTiles(fakeDep,ytdD,true)}
+    <div class="g2"><div class="cc"><div class="ct">Bus Depot HSE Lagging Indicators</div><div class="cd">Accidents per depot per month</div><div style="height:220px"><canvas id="ch_comb_dlag"></canvas></div></div><div class="cc"><div class="ct">Lagging Trends — Monthly</div><div class="cd">Key metrics across months</div><div style="height:220px"><canvas id="ch_comb_lt"></canvas></div></div></div></div>
+  <div class="ss"><div class="ssh"><span class="sec-pill sp-stn">BUS STATIONS</span><span class="sst">HSE Lagging Indicators — Combined</span></div>${lagStnTiles(fakeStn,ytdS,true)}
+    <div class="g2"><div class="cc"><div class="ct">Bus Station HSE Lagging Indicators</div><div class="cd">Active stations with incidents</div><div style="height:${Math.max(180,actStn.length*30)}px"><canvas id="ch_comb_sl"></canvas></div></div><div class="cc"><div class="ct">Incident Type Distribution</div><div class="cd">All categories across depots + stations</div><div style="height:260px"><canvas id="ch_comb_dn"></canvas></div></div></div></div>
+
+  <div class="sep"></div>
+  <div class="sec"><span class="sec-pill sp-lead">LEADING INDICATORS</span><div><div class="sec-title">Proactive Safety Activities — All Months Combined</div><div class="sec-sub">Cumulative preventive activity totals</div></div></div>
+  <div class="ss"><div class="ssh"><span class="sec-pill sp-dep">BUS DEPOTS</span><span class="sst">HSE Leading Indicators — Combined</span></div>${leadDepTiles(fakeDep,ytdD,true)}
+    <div class="g3"><div class="cc"><div class="ct">Safety Alerts — Monthly</div><div class="cd">Per depot</div><div style="height:220px"><canvas id="ch_comb_al"></canvas></div></div><div class="cc"><div class="ct">Toolbox Talks — Monthly</div><div class="cd">Per depot</div><div style="height:220px"><canvas id="ch_comb_tb"></canvas></div></div><div class="cc"><div class="ct">Leading Radar</div><div class="cd">Depot totals</div><div style="height:220px"><canvas id="ch_comb_rd"></canvas></div></div></div>
+    <div class="g2"><div class="cc"><div class="ct">HSE Training — Monthly</div><div class="cd">Per depot</div><div style="height:180px"><canvas id="ch_comb_tr"></canvas></div></div><div class="cc"><div class="ct">Hazard Notifications — Monthly</div><div class="cd">Per depot</div><div style="height:180px"><canvas id="ch_comb_hz"></canvas></div></div></div></div>
+  <div class="ss"><div class="ssh"><span class="sec-pill sp-stn">BUS STATIONS</span><span class="sst">HSE Leading Indicators — Combined</span></div>${leadStnTiles(fakeStn,ytdS,true)}
+    <div class="g2"><div class="cc"><div class="ct">Station Inspections</div><div class="cd">All stations</div><div style="height:340px"><canvas id="ch_comb_si"></canvas></div></div><div class="cc"><div class="ct">Station Toolbox Talks</div><div class="cd">All stations</div><div style="height:340px"><canvas id="ch_comb_st"></canvas></div></div></div></div>
+
+  <div class="sep"></div>
+  <div class="sec"><span class="sec-pill sp-acc">BUS ACCIDENTS</span><div><div class="sec-title">Bus Accident Analysis — All Months Combined</div><div class="sec-sub">Red, Green and Other breakdown across all depots</div></div></div>
+  <div class="ss"><div class="ssh"><span class="sec-pill sp-dep">BUS DEPOTS</span><span class="sst">Combined Bus Accidents by Depot</span></div>${accDepTiles(fakeDep,ytdD,true)}
+    <div class="g2"><div class="cc"><div class="ct">Accident Categories — Combined</div><div class="cd">Red / Green / Others per depot</div><div style="height:260px"><canvas id="ch_comb_ac"></canvas></div></div><div class="cc"><div class="ct">Monthly Accident Trend</div><div class="cd">Total accidents month-on-month</div><div style="height:260px"><canvas id="ch_comb_am"></canvas></div></div></div></div>
+
+  ${latestAudit?auditSection(latestAudit,'Combined — Latest Status ('+keys[keys.length-1]+')'):''}`;
+
+  mkC('ch_comb_dlag','bar',{labels:DNAMES,datasets:months.map((m,i)=>({label:m.month,data:(m.depots||[]).map(d=>num(d.accidents)),backgroundColor:mPal[i%mPal.length],borderRadius:4}))},vBarCfg());
+  mkC('ch_comb_lt','line',{labels:months.map(m=>m.month),datasets:[{label:'Dep.Accidents',data:months.map(m=>(m.depots||[]).reduce((a,d)=>a+num(d.accidents),0)),borderColor:'rgba(220,38,38,.85)',backgroundColor:'rgba(220,38,38,.08)',fill:true,tension:.4,pointRadius:5},{label:'Dep.PropDmg',data:months.map(m=>(m.depots||[]).reduce((a,d)=>a+num(d.propDamage),0)),borderColor:'rgba(217,119,6,.85)',backgroundColor:'rgba(217,119,6,.08)',fill:true,tension:.4,pointRadius:5},{label:'Stn.Incidents',data:months.map(m=>(m.stations||[]).reduce((a,s)=>a+num(s.acc)+num(s.pd),0)),borderColor:'rgba(37,99,235,.85)',backgroundColor:'rgba(37,99,235,.08)',fill:true,tension:.4,pointRadius:5}]},lineCfg());
+  mkC('ch_comb_sl','bar',{labels:actStn.map(s=>s.name),datasets:[{label:'Accidents',data:actStn.map(s=>num(s.acc)),backgroundColor:C.red,borderRadius:3},{label:'Minor Inj',data:actStn.map(s=>num(s.min)),backgroundColor:C.amber,borderRadius:3},{label:'Near Miss',data:actStn.map(s=>num(s.nm)),backgroundColor:C.purple,borderRadius:3},{label:'Prop.Dmg',data:actStn.map(s=>num(s.pd)),backgroundColor:C.blue,borderRadius:3}]},hBarCfg());
+  const dv=[rD(fakeDep,'accidents'),rD(fakeDep,'propDamage'),rS(fakeStn,'acc'),rS(fakeStn,'min'),rS(fakeStn,'nm')];
+  mkC('ch_comb_dn','doughnut',{labels:['Dep.Accidents','Dep.PropDmg','Stn.Accidents','Stn.MinInj','Stn.NearMiss'],datasets:[{data:dv,backgroundColor:['rgba(220,38,38,.85)','rgba(217,119,6,.85)','rgba(37,99,235,.85)','rgba(124,58,237,.85)','rgba(22,163,74,.85)'],borderColor:'#fff',borderWidth:3}]},{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:C.text,font:{size:10},boxWidth:12,padding:12}},datalabels:{display:ctx=>num(ctx.dataset.data[ctx.dataIndex])>0,color:'#fff',font:{size:10,weight:'700'},formatter:v=>Math.round(v)}}});
+  mkC('ch_comb_al','bar',{labels:DNAMES,datasets:months.map((m,i)=>({label:m.month,data:(m.depots||[]).map(d=>num(d.safetyAlerts)),backgroundColor:mPal[i%mPal.length],borderRadius:4}))},vBarCfg());
+  mkC('ch_comb_tb','bar',{labels:DNAMES,datasets:months.map((m,i)=>({label:m.month,data:(m.depots||[]).map(d=>num(d.toolbox)),backgroundColor:mPal[i%mPal.length],borderRadius:4}))},vBarCfg());
+  mkC('ch_comb_tr','bar',{labels:DNAMES,datasets:months.map((m,i)=>({label:m.month,data:(m.depots||[]).map(d=>num(d.training)),backgroundColor:mPal[i%mPal.length],borderRadius:4}))},vBarCfg());
+  mkC('ch_comb_hz','bar',{labels:DNAMES,datasets:months.map((m,i)=>({label:m.month,data:(m.depots||[]).map(d=>num(d.hazardNotif)),backgroundColor:mPal[i%mPal.length],borderRadius:4}))},vBarCfg());
+  mkC('ch_comb_rd','radar',{labels:['Alerts','Inspections','Hazard','Training','TBT'],datasets:months.map((m,i)=>({label:m.month,data:[(m.depots||[]).reduce((a,d)=>a+num(d.safetyAlerts),0),(m.depots||[]).reduce((a,d)=>a+num(d.inspections),0),(m.depots||[]).reduce((a,d)=>a+num(d.hazardNotif),0),(m.depots||[]).reduce((a,d)=>a+num(d.training),0),(m.depots||[]).reduce((a,d)=>a+num(d.toolbox),0)],backgroundColor:mPal[i%mPal.length].replace('.85','0.1'),borderColor:mPal[i%mPal.length],pointBackgroundColor:mPal[i%mPal.length],pointRadius:4}))},radCfg());
+  mkC('ch_comb_si','bar',{labels:SNAMES,datasets:months.map((m,i)=>({label:m.month,data:(m.stations||[]).map(s=>num(s.ins)),backgroundColor:mPal[i%mPal.length],borderRadius:3}))},hBarCfg());
+  mkC('ch_comb_st','bar',{labels:SNAMES,datasets:months.map((m,i)=>({label:m.month,data:(m.stations||[]).map(s=>num(s.tb)),backgroundColor:mPal[i%mPal.length],borderRadius:3}))},hBarCfg());
+  mkC('ch_comb_ac','bar',{labels:DNAMES,datasets:[{label:'Red',data:fakeDep.map(d=>num(d.accRed)),backgroundColor:'rgba(220,38,38,.85)',borderRadius:3},{label:'Green',data:fakeDep.map(d=>num(d.accGreen)),backgroundColor:'rgba(22,163,74,.85)',borderRadius:3},{label:'Others',data:fakeDep.map(d=>num(d.accOther)),backgroundColor:'rgba(107,114,128,.85)',borderRadius:3}]},hStackCfg());
+  mkC('ch_comb_am','bar',{labels:DNAMES,datasets:months.map((m,i)=>({label:m.month,data:(m.depots||[]).map(d=>num(d.accTotal)),backgroundColor:mPal[i%mPal.length],borderRadius:4}))},vBarCfg());
+}
+
+function renderDash(){
+  killC();
+  const data=ld(),keys=Object.keys(data);
+  const tabs=document.getElementById('dtabs'),dvs=document.getElementById('dvs'),emp=document.getElementById('empty');
+  if(!keys.length){tabs.innerHTML='';dvs.innerHTML='';emp.style.display='flex';return;}
+  emp.style.display='none';
+  const all=['combined',...keys];
+  tabs.innerHTML=all.map((k,i)=>`<div class="dt${i===0?' on':''}" id="dt-${k.replace(/ /g,'_')}" onclick="switchTab('${k}')">${k==='combined'?'&#128202; Combined':k}</div>`).join('');
+  dvs.innerHTML=all.map((k,i)=>`<div class="dv${i===0?' on':''}" id="dv-${k}"></div>`).join('');
+  renderCombined(data,keys);
+  keys.forEach(k=>renderMonth(data[k],k,data,keys));
+}
+function switchTab(key){
+  document.querySelectorAll('.dt').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('.dv').forEach(v=>v.classList.remove('on'));
+  document.getElementById('dt-'+key.replace(/ /g,'_'))?.classList.add('on');
+  document.getElementById('dv-'+key)?.classList.add('on');
+}
+
+function seedData(){
+  if(Object.keys(ld()).length>0)return;
+  const s={};
+  const JA={srrpd:{total:9,ca:9,ev:9,closed:9,open:0,overdue:0},qhss:{total:11,ca:11,ev:11,closed:11,open:0,overdue:0},bsi:{total:3,ca:3,ev:2,closed:2,open:1,overdue:0}};
+  const FA={srrpd:{total:9,ca:9,ev:9,closed:9,open:0,overdue:0},qhss:{total:11,ca:11,ev:11,closed:11,open:0,overdue:0},bsi:{total:3,ca:3,ev:3,closed:3,open:0,overdue:0}};
+  s['Jan 2026']={month:'Jan 2026',audit:JA,depots:DEPOTS.map((n,i)=>({name:n,fatalities:0,modInj:0,minorInj:0,nearMiss:0,accidents:[0,0,1,0,0,0,0][i],propDamage:[0,0,1,0,0,0,0][i],occIll:0,lti:0,safetyAlerts:[93,15,12,15,276,31,0][i],inspections:5,hazardNotif:[0,0,0,4,0,0,0][i],training:[4,30,5,20,0,1,0][i],toolbox:93,accTotal:[49,20,29,44,18,19,3][i],accRed:[12,4,5,12,4,4,1][i],accGreen:[31,13,13,28,12,14,2][i],accOther:[6,3,11,4,2,1,0][i]})),
+  stations:[{name:'Abu Hail',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Al Ghubaiba',fat:0,mod:0,min:2,nm:1,acc:2,pd:0,oi:0,lti:0,al:0,ins:5,hz:1,tr:1,tb:93},{name:'Al Jafiliya',fat:0,mod:0,min:0,nm:3,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:3,tr:1,tb:93},{name:'MAX Station',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:0},{name:'Al Karama',fat:0,mod:0,min:0,nm:0,acc:2,pd:2,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Al Quoz',fat:0,mod:0,min:1,nm:0,acc:1,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Al Qusais Stn',fat:0,mod:0,min:0,nm:1,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:1,tr:1,tb:62},{name:'Baraha',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Burj Khalifa',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Business Bay 1',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Business Bay 2',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Deira City Center',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Etisalat Stn',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Gold Souq',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Hatta',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Ibn Battuta',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:93},{name:'International City',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Jebel Ali Stn',fat:0,mod:0,min:0,nm:1,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:1,tr:1,tb:62},{name:'Mall of Emirates',fat:0,mod:0,min:0,nm:0,acc:1,pd:1,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'On Passive',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Oud Metha',fat:0,mod:0,min:0,nm:1,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:1,tr:1,tb:62},{name:'Rashidiya Metro',fat:0,mod:0,min:0,nm:0,acc:2,pd:1,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:93},{name:'Satwa',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:93},{name:'Stadium Metro',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Union',fat:0,mod:0,min:0,nm:0,acc:2,pd:1,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:93}]};
+  s['Feb 2026']={month:'Feb 2026',audit:FA,depots:DEPOTS.map((n,i)=>({name:n,fatalities:0,modInj:0,minorInj:0,nearMiss:0,accidents:[0,0,2,0,0,0,0][i],propDamage:0,occIll:0,lti:0,safetyAlerts:[84,20,14,18,250,28,0][i],inspections:5,hazardNotif:[0,0,0,12,0,0,0][i],training:[4,20,5,10,0,0,0][i],toolbox:60,accTotal:[73,19,31,55,27,22,4][i],accRed:[8,6,5,17,4,4,4][i],accGreen:[33,11,14,29,17,14,0][i],accOther:[21,2,12,9,6,4,0][i]})),
+  stations:[{name:'Abu Hail',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Al Ghubaiba',fat:0,mod:0,min:2,nm:0,acc:1,pd:1,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:93},{name:'Al Jafiliya',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:93},{name:'MAX Station',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:0},{name:'Al Karama',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Al Quoz',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Al Qusais Stn',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Baraha',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Burj Khalifa',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Business Bay 1',fat:0,mod:0,min:1,nm:0,acc:1,pd:1,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Business Bay 2',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Deira City Center',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Etisalat Stn',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Gold Souq',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Hatta',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Ibn Battuta',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:93},{name:'International City',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Jebel Ali Stn',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Mall of Emirates',fat:0,mod:0,min:0,nm:0,acc:1,pd:1,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'On Passive',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Oud Metha',fat:0,mod:0,min:0,nm:0,acc:1,pd:1,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Rashidiya Metro',fat:0,mod:0,min:0,nm:0,acc:2,pd:2,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:93},{name:'Satwa',fat:0,mod:0,min:1,nm:0,acc:1,pd:1,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:93},{name:'Stadium Metro',fat:0,mod:0,min:0,nm:0,acc:0,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:62},{name:'Union',fat:0,mod:0,min:1,nm:0,acc:1,pd:0,oi:0,lti:0,al:0,ins:5,hz:0,tr:1,tb:93}]};
+  sd(s);
+}
+
+function handleFile(file){if(!file)return;const log=document.getElementById('plog');log.style.display='block';log.innerHTML=`<span class="info">Reading ${file.name}...</span>\n`;const r=new FileReader();r.onload=e=>{try{const wb=XLSX.read(e.target.result,{type:'binary',cellDates:true});const data=ld();let cnt=0;wb.SheetNames.forEach(sh=>{const tr=sh.trim();if(tr.toLowerCase()==='details')return;const ws=wb.Sheets[sh];const raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});let ds=-1,ss=-1;for(let i=0;i<raw.length;i++){const v=String(raw[i][0]||'').trim();if(v==='Bus Depots')ds=i;if(v==='Bus Station'||v==='Bus Stations')ss=i;}if(ds<0){log.innerHTML+=`<span class="err">Warning: ${tr}: no Bus Depots section</span>\n`;return;}const n=v=>{const x=parseFloat(v);return isNaN(x)?0:x;};const dep=[];for(let ri=ds+2;ri<ds+9&&ri<raw.length;ri++){const row=raw[ri];const nm=String(row[0]||'').trim();if(!nm||nm==='Total')continue;dep.push({name:nm,fatalities:n(row[1]),modInj:n(row[2]),minorInj:n(row[3]),nearMiss:n(row[4]),accidents:n(row[5]),propDamage:n(row[6]),occIll:n(row[7]),lti:n(row[8]),safetyAlerts:n(row[10]),inspections:n(row[11]),hazardNotif:n(row[12]),training:n(row[13]),toolbox:n(row[14]),accTotal:n(row[15]),accRed:n(row[16]),accGreen:n(row[17]),accOther:n(row[18])});}const stn=[];if(ss>=0)for(let ri=ss+2;ri<raw.length;ri++){const row=raw[ri];const nm=String(row[0]||'').trim();if(!nm)continue;stn.push({name:nm,fat:n(row[1]),mod:n(row[2]),min:n(row[3]),nm:n(row[4]),acc:n(row[5]),pd:n(row[6]),oi:n(row[7]),lti:n(row[8]),al:n(row[10]),ins:n(row[11]),hz:n(row[12]),tr:n(row[13]),tb:n(row[14])});}let mn=tr;try{const dc=raw[0][1];if(dc instanceof Date)mn=dc.toLocaleDateString('en-GB',{month:'short',year:'numeric'});}catch(e){}data[mn]={month:mn,depots:dep,stations:stn};cnt++;log.innerHTML+=`<span class="ok">OK: ${mn} — ${dep.length} depots, ${stn.length} stations</span>\n`;});sd(data);log.innerHTML+=`<span class="info">Done! ${cnt} month(s) loaded.</span>\n`;refreshMList();renderDash();showToast('&#9989;',cnt+' month(s) loaded');}catch(err){log.innerHTML+=`<span class="err">Error: ${err.message}</span>\n`;}};r.readAsBinaryString(file);}
+function buildForms(){document.getElementById('deb').innerHTML=DEPOTS.map(d=>`<tr><td>${d}</td>${Array(8).fill(0).map((_,i)=>`<td><input type="number" min="0" value="0" id="d_${d}_l_${i}"></td>`).join('')}${Array(5).fill(0).map((_,i)=>`<td><input type="number" min="0" value="${i===1?5:0}" id="d_${d}_a_${i}"></td>`).join('')}${Array(4).fill(0).map((_,i)=>`<td><input type="number" min="0" value="0" id="d_${d}_b_${i}"></td>`).join('')}</tr>`).join('');document.getElementById('stb').innerHTML=STATIONS.map(s=>`<tr><td>${s}</td>${Array(8).fill(0).map((_,i)=>`<td><input type="number" min="0" value="0" id="s_${s.replace(/\s/g,'_')}_l_${i}"></td>`).join('')}${Array(5).fill(0).map((_,i)=>`<td><input type="number" min="0" value="${i===1?5:0}" id="s_${s.replace(/\s/g,'_')}_a_${i}"></td>`).join('')}</tr>`).join('');}
+function saveManual(){const mn=document.getElementById('mname').value.trim();if(!mn){showToast('&#9888;','Enter month name');return;}const gd=id=>parseInt(document.getElementById(id)?.value||0)||0;const dep=DEPOTS.map(d=>({name:d,fatalities:gd(`d_${d}_l_0`),modInj:gd(`d_${d}_l_1`),minorInj:gd(`d_${d}_l_2`),nearMiss:gd(`d_${d}_l_3`),accidents:gd(`d_${d}_l_4`),propDamage:gd(`d_${d}_l_5`),occIll:gd(`d_${d}_l_6`),lti:gd(`d_${d}_l_7`),safetyAlerts:gd(`d_${d}_a_0`),inspections:gd(`d_${d}_a_1`),hazardNotif:gd(`d_${d}_a_2`),training:gd(`d_${d}_a_3`),toolbox:gd(`d_${d}_a_4`),accTotal:gd(`d_${d}_b_0`),accRed:gd(`d_${d}_b_1`),accGreen:gd(`d_${d}_b_2`),accOther:gd(`d_${d}_b_3`)}));const stn=STATIONS.map(s=>{const k=s.replace(/\s/g,'_');return{name:s,fat:gd(`s_${k}_l_0`),mod:gd(`s_${k}_l_1`),min:gd(`s_${k}_l_2`),nm:gd(`s_${k}_l_3`),acc:gd(`s_${k}_l_4`),pd:gd(`s_${k}_l_5`),oi:gd(`s_${k}_l_6`),lti:gd(`s_${k}_l_7`),al:gd(`s_${k}_a_0`),ins:gd(`s_${k}_a_1`),hz:gd(`s_${k}_a_2`),tr:gd(`s_${k}_a_3`),tb:gd(`s_${k}_a_4`)};});const data=ld();data[mn]={month:mn,depots:dep,stations:stn};sd(data);refreshMList();renderDash();showToast('&#9989;',mn+' saved');}
+function delMonth(k){const d=ld();delete d[k];sd(d);refreshMList();renderDash();showToast('&#128465;',k+' removed');}
+function refreshMList(){const data=ld(),keys=Object.keys(data);const el=document.getElementById('mlist');const clrs=['#c8102e','#2563eb','#16a34a','#7c3aed','#d97706','#0891b2'];el.innerHTML=keys.length?keys.map((k,i)=>{const m=data[k];return`<div class="mi"><div style="display:flex;align-items:center;gap:10px"><div class="mi-dot" style="background:${clrs[i%clrs.length]}"></div><div><div class="mi-n">${k}</div><div class="mi-s">${(m.depots||[]).length} depots · ${(m.stations||[]).length} stations</div></div></div><button class="btn btn-d" onclick="delMonth('${k}')">Remove</button></div>`;}).join(''):'<div style="color:var(--muted);font-size:12px;text-align:center;padding:18px">No months loaded</div>';}
+function showPg(id){document.querySelectorAll('.pg').forEach(p=>p.classList.remove('on'));document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));document.getElementById('pg-'+id).classList.add('on');document.querySelectorAll('.nb')[{dash:0,upload:1}[id]]?.classList.add('on');}
+function togAcc(b,a){const el=document.getElementById(b);const open=el.classList.toggle('open');document.getElementById(a).textContent=open?'&#9650;':'&#9660;';}
+let tt;function showToast(icon,msg){const el=document.getElementById('toast');document.getElementById('ti').innerHTML=icon;document.getElementById('tm').textContent=msg;el.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('show'),3000);}
+const dzel=document.getElementById('dz');
+dzel.addEventListener('dragover',e=>{e.preventDefault();dzel.classList.add('drag');});
+dzel.addEventListener('dragleave',()=>dzel.classList.remove('drag'));
+dzel.addEventListener('drop',e=>{e.preventDefault();dzel.classList.remove('drag');const f=e.dataTransfer.files[0];if(f)handleFile(f);});
+seedData();buildForms();refreshMList();renderDash();
+</script>
+</body>
+</html>
